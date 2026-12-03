@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RapidExpress El Salvador - Panel API</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <div>
+      <h1>RapidExpress El Salvador</h1>
+      <small>Sistema de Gestión NoSQL (MongoDB Atlas + Express + Docker)</small>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" onclick="openTab('clientes', this)">CRUD Clientes</button>
+    <button class="tab-btn" onclick="openTab('repartidores', this)">CRUD Repartidores</button>
+    <button class="tab-btn" onclick="openTab('envios', this)">CRUD Envíos</button>
+    <button class="tab-btn" onclick="openTab('busquedas', this)">5 Búsquedas con Filtros</button>
+  </nav>
+
+  <section id="clientes" class="panel active">
+    <h2>Gestión de Clientes</h2>
+    <form id="form-clientes" class="form-grid" onsubmit="saveCliente(event)">
+      <input type="hidden" id="cli-id" />
+      <input type="text" id="cli-nombre" placeholder="Nombre completo" required />
+      <input type="text" id="cli-dui" placeholder="DUI (00000000-0)" required />
+      <input type="text" id="cli-tel" placeholder="Teléfono" required />
+      <input type="email" id="cli-correo" placeholder="Correo electrónico" required />
+      <input type="text" id="cli-dep" placeholder="Departamento" required />
+      <input type="text" id="cli-mun" placeholder="Municipio" required />
+      <button type="submit" class="btn-primary">Guardar Cliente</button>
+    </form>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Nombre</th><th>DUI</th><th>Teléfono</th><th>Correo</th><th>Ubicación</th><th>Acciones</th></tr>
+        </thead>
+        <tbody id="tbody-clientes"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="repartidores" class="panel">
+    <h2>Gestión de Repartidores</h2>
+    <form id="form-repartidores" class="form-grid" onsubmit="saveRepartidor(event)">
+      <input type="hidden" id="rep-id" />
+      <input type="text" id="rep-nombre" placeholder="Nombre del repartidor" required />
+      <input type="text" id="rep-lic" placeholder="Licencia" required />
+      <input type="text" id="rep-tel" placeholder="Teléfono" required />
+      <input type="text" id="rep-zona" placeholder="Zona (Depto, Municipio)" required />
+      <select id="rep-activo">
+        <option value="true">Activo</option>
+        <option value="false">Inactivo</option>
+      </select>
+      <button type="submit" class="btn-primary">Guardar Repartidor</button>
+    </form>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Nombre</th><th>Licencia</th><th>Teléfono</th><th>Estado</th><th>Zonas</th><th>Acciones</th></tr>
+        </thead>
+        <tbody id="tbody-repartidores"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="envios" class="panel">
+    <h2>Gestión de Envíos</h2>
+    <form id="form-envios" class="form-grid" onsubmit="saveEnvio(event)">
+      <input type="hidden" id="env-id" />
+      <input type="text" id="env-codigo" placeholder="Código rastreo (REX-...)" required />
+      <select id="env-cliente"></select>
+      <select id="env-repartidor"></select>
+      <input type="text" id="env-dep" placeholder="Departamento destino" required />
+      <input type="text" id="env-mun" placeholder="Municipio destino" required />
+      <input type="number" step="0.1" id="env-peso" placeholder="Peso (kg)" required />
+      <input type="number" step="0.01" id="env-costo" placeholder="Costo ($)" required />
+      <select id="env-estado">
+        <option value="pendiente">Pendiente</option>
+        <option value="en_ruta">En ruta</option>
+        <option value="entregado">Entregado</option>
+        <option value="devuelto">Devuelto</option>
+      </select>
+      <button type="submit" class="btn-primary">Guardar Envío</button>
+    </form>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Código</th><th>Destino</th><th>Peso</th><th>Costo</th><th>Estado</th><th>Acciones</th></tr>
+        </thead>
+        <tbody id="tbody-envios"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="busquedas" class="panel">
+    <h2>Consultas y Reportes con Filtros</h2>
+
+    <div class="search-box">
+      <h3>1. Envíos pendientes o en ruta (por departamento y costo)</h3>
+      <div class="form-grid">
+        <select id="f1-estado">
+          <option value="">Todos (Pendiente o En ruta)</option>
+          <option value="pendiente">Pendiente</option>
+          <option value="en_ruta">En ruta</option>
+        </select>
+        <input type="text" id="f1-dep" placeholder="Departamento (ej. San Salvador)" />
+        <input type="number" step="0.01" id="f1-min" placeholder="Costo mínimo ($)" />
+        <input type="number" step="0.01" id="f1-max" placeholder="Costo máximo ($)" />
+        <button class="btn-primary" onclick="buscar1()">Buscar</button>
+      </div>
+      <div id="res-1" class="table-wrap"></div>
+    </div>
+
+    <div class="search-box">
+      <h3>2. Repartidores disponibles por zonas asignadas</h3>
+      <div class="form-grid">
+        <select id="f2-activo">
+          <option value="true">Disponibles (Activos)</option>
+          <option value="false">Inactivos</option>
+        </select>
+        <input type="text" id="f2-dep" placeholder="Departamento zona" />
+        <input type="text" id="f2-mun" placeholder="Municipio zona" />
+        <button class="btn-primary" onclick="buscar2()">Buscar</button>
+      </div>
+      <div id="res-2" class="table-wrap"></div>
+    </div>
+
+    <div class="search-box">
+      <h3>3. Pagos que requieren revisión (estado, monto y método)</h3>
+      <div class="form-grid">
+        <select id="f3-estado">
+          <option value="">Pendiente o Fallido</option>
+          <option value="pendiente">Pendiente</option>
+          <option value="fallido">Fallido</option>
+          <option value="aprobado">Aprobado</option>
+        </select>
+        <select id="f3-metodo">
+          <option value="">Todos los métodos</option>
+          <option value="tarjeta">Tarjeta</option>
+          <option value="efectivo">Efectivo</option>
+          <option value="contra_entrega">Contra entrega</option>
+        </select>
+        <input type="number" step="0.01" id="f3-min" placeholder="Monto mínimo ($)" />
+        <button class="btn-primary" onclick="buscar3()">Buscar</button>
+      </div>
+      <div id="res-3" class="table-wrap"></div>
+    </div>
+
+    <div class="search-box">
+      <h3>4. Clientes con mayor cantidad de envíos y costos acumulados</h3>
+      <div class="form-grid">
+        <input type="number" id="f4-min" value="1" min="1" placeholder="Mínimo de envíos" />
+        <button class="btn-primary" onclick="buscar4()">Consultar</button>
+      </div>
+      <div id="res-4" class="table-wrap"></div>
+    </div>
+
+    <div class="search-box">
+      <h3>5. Repartidores con alto volumen de entregas (envíos entregados)</h3>
+      <div class="form-grid">
+        <input type="number" id="f5-min" value="1" min="0" placeholder="Mínimo entregados" />
+        <button class="btn-primary" onclick="buscar5()">Consultar</button>
+      </div>
+      <div id="res-5" class="table-wrap"></div>
+    </div>
+  </section>
+
+  <script>
+    function openTab(id, btn) {
+      document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+      btn.classList.add("active");
+    }
+
+    async function loadClientes() {
+      const res = await fetch("/api/clientes");
+      const data = await res.json();
+      const tbody = document.getElementById("tbody-clientes");
+      const selCli = document.getElementById("env-cliente");
+      tbody.innerHTML = "";
+      selCli.innerHTML = '<option value="">-- Cliente --</option>';
+
+      data.forEach((c) => {
+        selCli.innerHTML += `<option value="${c._id}">${c.nombre_completo}</option>`;
+        const dep = c.direccion?.departamento || "";
+        const mun = c.direccion?.municipio || "";
+        tbody.innerHTML += `
+          <tr>
+            <td>${c.nombre_completo}</td>
+            <td>${c.dui}</td>
+            <td>${c.telefono}</td>
+            <td>${c.correo}</td>
+            <td>${dep}, ${mun}</td>
+            <td>
+              <button class="btn-edit" onclick='editCliente(${JSON.stringify(c)})'>Editar</button>
+              <button class="btn-del" onclick="delItem('clientes','${c._id}',loadClientes)">Eliminar</button>
+            </td>
+          </tr>`;
+      });
+    }
+
+    function editCliente(c) {
+      document.getElementById("cli-id").value = c._id;
+      document.getElementById("cli-nombre").value = c.nombre_completo;
+      document.getElementById("cli-dui").value = c.dui;
+      document.getElementById("cli-tel").value = c.telefono;
+      document.getElementById("cli-correo").value = c.correo;
+      document.getElementById("cli-dep").value = c.direccion?.departamento || "";
+      document.getElementById("cli-mun").value = c.direccion?.municipio || "";
+    }
+
+    async function saveCliente(e) {
+      e.preventDefault();
+      const id = document.getElementById("cli-id").value;
+      const body = {
+        nombre_completo: document.getElementById("cli-nombre").value,
+        dui: document.getElementById("cli-dui").value,
+        telefono: document.getElementById("cli-tel").value,
+        correo: document.getElementById("cli-correo").value,
+        departamento: document.getElementById("cli-dep").value,
+        municipio: document.getElementById("cli-mun").value
+      };
+      await fetch(id ? `/api/clientes/${id}` : "/api/clientes", {
+        method: id ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      e.target.reset();
+      document.getElementById("cli-id").value = "";
+      loadClientes();
+    }
+
+    async function loadRepartidores() {
+      const res = await fetch("/api/repartidores");
+      const data = await res.json();
+      const tbody = document.getElementById("tbody-repartidores");
+      const selRep = document.getElementById("env-repartidor");
+      tbody.innerHTML = "";
+      selRep.innerHTML = '<option value="">-- Repartidor --</option>';
+
+      data.forEach((r) => {
+        selRep.innerHTML += `<option value="${r._id}">${r.nombre}</option>`;
+        const zonas = (r.zonas_asignadas || []).map((z) => `${z.departamento} (${z.municipio})`).join(", ");
+        tbody.innerHTML += `
+          <tr>
+            <td>${r.nombre}</td>
+            <td>${r.licencia}</td>
+            <td>${r.telefono}</td>
+            <td>${r.activo ? "Activo" : "Inactivo"}</td>
+            <td>${zonas}</td>
+            <td>
+              <button class="btn-edit" onclick='editRepartidor(${JSON.stringify(r)})'>Editar</button>
+              <button class="btn-del" onclick="delItem('repartidores','${r._id}',loadRepartidores)">Eliminar</button>
+            </td>
+          </tr>`;
+      });
+    }
+
+    function editRepartidor(r) {
+      document.getElementById("rep-id").value = r._id;
+      document.getElementById("rep-nombre").value = r.nombre;
+      document.getElementById("rep-lic").value = r.licencia;
+      document.getElementById("rep-tel").value = r.telefono;
+      document.getElementById("rep-activo").value = String(r.activo);
+      const z = r.zonas_asignadas?.[0];
+      document.getElementById("rep-zona").value = z ? `${z.departamento}, ${z.municipio}` : "";
+    }
+
+    async function saveRepartidor(e) {
+      e.preventDefault();
+      const id = document.getElementById("rep-id").value;
+      const body = {
+        nombre: document.getElementById("rep-nombre").value,
+        licencia: document.getElementById("rep-lic").value,
+        telefono: document.getElementById("rep-tel").value,
+        activo: document.getElementById("rep-activo").value === "true",
+        zona_texto: document.getElementById("rep-zona").value
+      };
+      await fetch(id ? `/api/repartidores/${id}` : "/api/repartidores", {
+        method: id ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      e.target.reset();
+      document.getElementById("rep-id").value = "";
+      loadRepartidores();
+    }
+
+    async function loadEnvios() {
+      const res = await fetch("/api/envios");
+      const data = await res.json();
+      const tbody = document.getElementById("tbody-envios");
+      tbody.innerHTML = "";
+      data.forEach((ev) => {
+        const dep = ev.direccion_destino?.departamento || "";
+        const mun = ev.direccion_destino?.municipio || "";
+        tbody.innerHTML += `
+          <tr>
+            <td>${ev.codigo_rastreo}</td>
+            <td>${dep}, ${mun}</td>
+            <td>${ev.peso_kg} kg</td>
+            <td>$${Number(ev.costo_envio).toFixed(2)}</td>
+            <td>${ev.estado}</td>
+            <td>
+              <button class="btn-edit" onclick='editEnvio(${JSON.stringify(ev)})'>Editar</button>
+              <button class="btn-del" onclick="delItem('envios','${ev._id}',loadEnvios)">Eliminar</button>
+            </td>
+          </tr>`;
+      });
+    }
+
+    function editEnvio(ev) {
+      document.getElementById("env-id").value = ev._id;
+      document.getElementById("env-codigo").value = ev.codigo_rastreo;
+      document.getElementById("env-cliente").value = ev.id_cliente || "";
+      document.getElementById("env-repartidor").value = ev.id_repartidor_asignado || "";
+      document.getElementById("env-dep").value = ev.direccion_destino?.departamento || "";
+      document.getElementById("env-mun").value = ev.direccion_destino?.municipio || "";
+      document.getElementById("env-peso").value = ev.peso_kg;
+      document.getElementById("env-costo").value = ev.costo_envio;
+      document.getElementById("env-estado").value = ev.estado;
+    }
+
+    async function saveEnvio(e) {
+      e.preventDefault();
+      const id = document.getElementById("env-id").value;
+      const body = {
+        codigo_rastreo: document.getElementById("env-codigo").value,
+        id_cliente: document.getElementById("env-cliente").value,
+        id_repartidor_asignado: document.getElementById("env-repartidor").value,
+        departamento: document.getElementById("env-dep").value,
+        municipio: document.getElementById("env-mun").value,
+        peso_kg: document.getElementById("env-peso").value,
+        costo_envio: document.getElementById("env-costo").value,
+        estado: document.getElementById("env-estado").value
+      };
+      await fetch(id ? `/api/envios/${id}` : "/api/envios", {
+        method: id ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      e.target.reset();
+      document.getElementById("env-id").value = "";
+      loadEnvios();
+    }
+
+    async function delItem(col, id, reloadFn) {
+      if (!confirm("¿Eliminar registro?")) return;
+      await fetch(`/api/${col}/${id}`, { method: "DELETE" });
+      reloadFn();
+    }
+
+    function renderTable(containerId, rows) {
+      const box = document.getElementById(containerId);
+      if (!rows.length) {
+        box.innerHTML = "<p>Sin resultados para los filtros aplicados.</p>";
+        return;
+      }
+      const keys = Object.keys(rows[0]).filter((k) => k !== "_id" && k !== "historial_estados");
+      let html = "<table><thead><tr>" + keys.map((k) => `<th>${k}</th>`).join("") + "</tr></thead><tbody>";
+      rows.forEach((r) => {
+        html += "<tr>" + keys.map((k) => {
+          const val = typeof r[k] === "object" && r[k] !== null ? JSON.stringify(r[k]) : r[k];
+          return `<td>${val ?? ""}</td>`;
+        }).join("") + "</tr>";
+      });
+      html += "</tbody></table>";
+      box.innerHTML = html;
+    }
+
+    async function buscar1() {
+      const q = new URLSearchParams({
+        estado: document.getElementById("f1-estado").value,
+        departamento: document.getElementById("f1-dep").value,
+        costoMin: document.getElementById("f1-min").value,
+        costoMax: document.getElementById("f1-max").value
+      });
+      const res = await fetch(`/api/busquedas/envios-activos?${q}`);
+      renderTable("res-1", await res.json());
+    }
+
+    async function buscar2() {
+      const q = new URLSearchParams({
+        activo: document.getElementById("f2-activo").value,
+        departamento: document.getElementById("f2-dep").value,
+        municipio: document.getElementById("f2-mun").value
+      });
+      const res = await fetch(`/api/busquedas/repartidores-zona?${q}`);
+      renderTable("res-2", await res.json());
+    }
+
+    async function buscar3() {
+      const q = new URLSearchParams({
+        estado_pago: document.getElementById("f3-estado").value,
+        metodo_pago: document.getElementById("f3-metodo").value,
+        montoMin: document.getElementById("f3-min").value
+      });
+      const res = await fetch(`/api/busquedas/pagos-revision?${q}`);
+      renderTable("res-3", await res.json());
+    }
+
+    async function buscar4() {
+      const min = document.getElementById("f4-min").value;
+      const res = await fetch(`/api/busquedas/top-clientes?minEnvios=${min}`);
+      renderTable("res-4", await res.json());
+    }
+
+    async function buscar5() {
+      const min = document.getElementById("f5-min").value;
+      const res = await fetch(`/api/busquedas/top-repartidores?minEntregados=${min}`);
+      renderTable("res-5", await res.json());
+    }
+
+    loadClientes();
+    loadRepartidores();
+    loadEnvios();
+  </script>
+</body>
+</html>
