@@ -1,9 +1,9 @@
 services:
   app:
     build: .
-    container_name: rapidexpress-web
+    container_name: U20240632
     restart: unless-stopped
     env_file:
       - .env
     ports:
-      - "3000:3000"
+      - "9020:3000"
